@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Observador de Downloads
+Exec=/usr/local/bin/fruitos-downloads-watch
+X-GNOME-Autostart-enabled=true

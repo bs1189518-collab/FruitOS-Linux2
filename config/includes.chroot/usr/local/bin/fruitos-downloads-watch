@@ -1,0 +1,13 @@
+#!/bin/bash
+# Observa ~/Downloads: quando um .iso/.img termina de baixar, oferece torna-lo inicializavel.
+DIR="$(xdg-user-dir DOWNLOAD 2>/dev/null)"; [ -n "$DIR" ] || DIR="$HOME/Downloads"
+mkdir -p "$DIR"
+inotifywait -m -q -e close_write -e moved_to --format '%w%f' "$DIR" | while read -r f; do
+  case "${f,,}" in
+    *.part|*.crdownload|*.tmp) continue ;;
+    *.iso|*.img) ;;
+    *) continue ;;
+  esac
+  [ -s "$f" ] || continue
+  /usr/local/bin/fruitos-bootable "$f" &
+done

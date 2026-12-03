@@ -1,0 +1,14 @@
+#!/bin/bash
+# Ajusta zram e o Firefox conforme a RAM instalada (perfis: Minimo, Baixo, Padrao, Alto).
+mb=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)
+if   [ "$mb" -lt 2048 ]; then perfil=Minimo; zr=100; procs=1
+elif [ "$mb" -lt 4096 ]; then perfil=Baixo;  zr=75;  procs=2
+elif [ "$mb" -lt 8192 ]; then perfil=Padrao; zr=50;  procs=4
+else                          perfil=Alto;   zr=25;  procs=8; fi
+mkdir -p /run/fruitos; echo "$perfil ($mb MB)" > /run/fruitos/ram-profile
+sed -i '/^PERCENT=/d;/^ALGO=/d' /etc/default/zramswap 2>/dev/null
+printf 'ALGO=zstd\nPERCENT=%s\n' "$zr" >> /etc/default/zramswap
+sysctl -q -w vm.swappiness=100 vm.page-cluster=0 vm.vfs_cache_pressure=150
+mkdir -p /etc/firefox-esr
+printf 'pref("dom.ipc.processCount", %s);\npref("browser.cache.memory.capacity", %s);\n' "$procs" "$((mb * 1024 / 16))" > /etc/firefox-esr/fruitos-ram.js
+systemctl restart zramswap 2>/dev/null || true

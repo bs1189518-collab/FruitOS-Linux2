@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Instalar FruitOS
+Comment=Instalar no disco
+Exec=pkexec calamares
+Icon=system-software-install
+Terminal=false
+Categories=System;

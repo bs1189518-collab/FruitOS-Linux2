@@ -1,0 +1,82 @@
+# --- base Linux 64 bits ---
+linux-image-amd64
+live-boot
+live-config
+live-config-systemd
+systemd-sysv
+sudo
+locales
+console-setup
+keyboard-configuration
+ca-certificates
+curl
+# --- instalador e inicializacao (GRUB) ---
+grub-pc
+grub-efi-amd64
+efibootmgr
+calamares
+calamares-settings-debian
+# --- interface grafica ---
+xorg
+xserver-xorg-core
+xserver-xorg-input-all
+xserver-xorg-video-all
+x11-xserver-utils
+lightdm
+lightdm-gtk-greeter
+xfce4
+xfce4-terminal
+xfce4-taskmanager
+plank
+dbus-x11
+xdg-utils
+xdg-user-dirs
+policykit-1
+policykit-1-gnome
+papirus-icon-theme
+arc-theme
+fonts-noto
+fonts-noto-color-emoji
+fonts-liberation2
+mesa-vulkan-drivers
+libgl1-mesa-dri
+# --- aplicativos (Orchard, Leaf, CoreCalc) ---
+thunar
+thunar-volman
+gvfs
+gvfs-backends
+udisks2
+mousepad
+galculator
+ristretto
+# --- Grove: Firefox completo ---
+firefox-esr
+firefox-esr-l10n-pt-br
+ffmpeg
+# --- rede, audio, armazenamento ---
+network-manager
+network-manager-gnome
+wpasupplicant
+pipewire
+pipewire-pulse
+wireplumber
+pavucontrol
+xfce4-pulseaudio-plugin
+firmware-linux
+firmware-iwlwifi
+firmware-realtek
+firmware-atheros
+firmware-misc-nonfree
+intel-microcode
+amd64-microcode
+ntfs-3g
+exfatprogs
+# --- RAM e processos ---
+zram-tools
+earlyoom
+# --- downloads que viram inicializaveis ---
+inotify-tools
+zenity
+libnotify-bin
+qemu-system-x86
+qemu-utils

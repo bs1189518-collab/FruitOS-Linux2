@@ -1,0 +1,49 @@
+#!/bin/bash
+# Uso: fruitos-bootable arquivo.iso|arquivo.img
+f="$1"; [ -f "$f" ] || exit 1
+name="$(basename "$f")"
+lock="/tmp/.fruitos-bootable-$(printf '%s' "$f" | md5sum | cut -c1-12)"
+mkdir "$lock" 2>/dev/null || exit 0          # evita abrir duas vezes para o mesmo arquivo
+trap 'rmdir "$lock" 2>/dev/null' EXIT
+size="$(du -h "$f" | cut -f1)"
+
+A1="Testar agora numa janela (emulador)"
+A2="Gravar em um pendrive (inicializavel)"
+A3="Adicionar ao menu de boot do disco (GRUB)"
+A4="Nao fazer nada"
+choice="$(zenity --list --title="Download concluido" --width=540 --height=330 \
+  --text="<b>$name</b> ($size) parece uma imagem inicializavel.\nO que voce quer fazer?" \
+  --column="Acao" "$A1" "$A2" "$A3" "$A4")" || exit 0
+
+case "$choice" in
+  "$A1")
+    mem="$(awk '/MemTotal/ {m=int($2/1024/2); if (m>4096) m=4096; if (m<1024) m=1024; print m}' /proc/meminfo)"
+    kvm=(); [ -w /dev/kvm ] && kvm=(-enable-kvm -cpu host)
+    case "${f,,}" in *.iso) media=(-cdrom "$f" -boot d) ;; *) media=(-drive "file=$f,format=raw") ;; esac
+    qemu-system-x86_64 "${kvm[@]}" -m "$mem" -smp 2 -vga virtio -display gtk -nic user "${media[@]}"
+    ;;
+  "$A2")
+    live_disk=""
+    src="$(findmnt -no SOURCE /run/live/medium 2>/dev/null)"
+    [ -n "$src" ] && live_disk="/dev/$(lsblk -no pkname "$src" 2>/dev/null | head -1)"
+    args=()
+    while read -r line; do
+      eval "$line"                                   # NAME= SIZE= RM= TRAN= MODEL=
+      { [ "$RM" = "1" ] || [ "$TRAN" = "usb" ]; } || continue
+      [ "$NAME" = "$live_disk" ] && continue
+      args+=("$NAME" "$SIZE" "${MODEL:-?}")
+    done < <(lsblk -dnpP -o NAME,SIZE,RM,TRAN,MODEL)
+    if [ ${#args[@]} -eq 0 ]; then zenity --info --text="Nenhum pendrive encontrado. Conecte um e tente de novo."; exit 0; fi
+    dev="$(zenity --list --title="Escolha o pendrive" --width=500 --height=300 \
+           --column="Dispositivo" --column="Tamanho" --column="Modelo" "${args[@]}")" || exit 0
+    typed="$(zenity --entry --title="Confirmacao" \
+      --text="ATENCAO: TODOS os dados de <b>$dev</b> serao apagados.\nDigite APAGAR para continuar:")" || exit 0
+    [ "$typed" = "APAGAR" ] || { zenity --info --text="Cancelado. Nada foi alterado."; exit 0; }
+    pkexec bash -c 'for p in "$2"?*; do umount "$p" 2>/dev/null; done; dd if="$1" of="$2" bs=4M conv=fsync status=none && sync' _ "$f" "$dev" \
+      | zenity --progress --pulsate --no-cancel --auto-close --title="Gravando" --text="Gravando $name em $dev... nao remova o pendrive."
+    zenity --info --text="Pronto. Se nao houve erro, $dev agora e inicializavel."
+    ;;
+  "$A3")
+    pkexec /usr/local/sbin/fruitos-grub-add "$f"
+    ;;
+esac

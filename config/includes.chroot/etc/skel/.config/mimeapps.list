@@ -1,0 +1,6 @@
+[Default Applications]
+text/html=fruitos-grove.desktop
+x-scheme-handler/http=fruitos-grove.desktop
+x-scheme-handler/https=fruitos-grove.desktop
+inode/directory=fruitos-orchard.desktop
+text/plain=fruitos-leaf.desktop

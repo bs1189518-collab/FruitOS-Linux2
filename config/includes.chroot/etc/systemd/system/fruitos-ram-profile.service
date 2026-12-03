@@ -1,0 +1,11 @@
+[Unit]
+Description=FruitOS: perfil de RAM
+Before=zramswap.service display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/fruitos-ram-profile
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

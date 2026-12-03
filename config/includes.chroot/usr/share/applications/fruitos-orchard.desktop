@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Orchard
+Comment=Gerenciador de arquivos
+Exec=thunar %U
+Icon=system-file-manager
+Terminal=false
+Categories=System;FileManager;

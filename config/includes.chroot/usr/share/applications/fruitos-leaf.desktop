@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Leaf
+Comment=Editor de texto
+Exec=mousepad %F
+Icon=accessories-text-editor
+Terminal=false
+Categories=Utility;TextEditor;

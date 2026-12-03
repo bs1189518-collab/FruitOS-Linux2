@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=CoreCalc
+Comment=Calculadora
+Exec=galculator
+Icon=accessories-calculator
+Terminal=false
+Categories=Utility;Calculator;

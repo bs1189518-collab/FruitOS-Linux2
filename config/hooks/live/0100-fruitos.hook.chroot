@@ -1,0 +1,7 @@
+#!/bin/sh
+set -e
+systemctl enable NetworkManager lightdm earlyoom zramswap fruitos-ram-profile.service || true
+update-alternatives --set x-www-browser /usr/bin/firefox-esr || true
+update-alternatives --set gnome-www-browser /usr/bin/firefox-esr || true
+xdg-user-dirs-update || true
+update-desktop-database || true

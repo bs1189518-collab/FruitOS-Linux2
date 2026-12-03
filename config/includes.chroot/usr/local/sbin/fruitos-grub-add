@@ -1,0 +1,36 @@
+#!/bin/bash
+# Copia uma ISO para /boot/fruitos-isos e cria entrada no GRUB (somente sistema instalado).
+set -e
+f="$1"; [ -f "$f" ] || exit 1
+msg() { if [ -n "$DISPLAY" ] && command -v zenity >/dev/null; then zenity --info --text="$1" 2>/dev/null || true; else echo "$1"; fi; }
+if [ -d /run/live/medium ]; then
+  msg "Voce esta no modo Live (CD/pendrive): o menu de boot fica no disco do FruitOS. Instale o FruitOS primeiro, ou use a opcao de gravar em pendrive."
+  exit 0
+fi
+case "${f,,}" in *.iso) ;; *) msg "O menu de boot aceita apenas arquivos .iso."; exit 0 ;; esac
+mkdir -p /boot/fruitos-isos
+cp -f "$f" /boot/fruitos-isos/
+cat > /etc/grub.d/40_fruitos_isos <<'EOS'
+#!/bin/bash
+for iso in /boot/fruitos-isos/*.iso; do
+  [ -e "$iso" ] || continue
+  n="$(basename "$iso")"
+  cat <<EOM
+menuentry "ISO: $n" {
+  insmod loopback; insmod iso9660; insmod part_gpt; insmod part_msdos; insmod ext2
+  set isofile="/boot/fruitos-isos/$n"
+  search --no-floppy --file --set=isoroot "\$isofile"
+  loopback loop (\$isoroot)\$isofile
+  if [ -e (loop)/boot/grub/loopback.cfg ]; then
+    set root=(loop)
+    configfile /boot/grub/loopback.cfg
+  fi
+  echo "Esta ISO nao traz loopback.cfg: nao da para iniciar por aqui."
+  sleep 5
+}
+EOM
+done
+EOS
+chmod +x /etc/grub.d/40_fruitos_isos
+update-grub
+msg "Pronto: a ISO foi adicionada ao menu de boot (funciona com ISOs que tenham /boot/grub/loopback.cfg, como Debian, Ubuntu e Mint)."

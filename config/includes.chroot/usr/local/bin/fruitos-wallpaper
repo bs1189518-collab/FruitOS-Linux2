@@ -1,0 +1,11 @@
+#!/bin/bash
+# Aplica o papel de parede do FruitOS em todos os monitores do XFCE.
+IMG=/usr/share/backgrounds/fruitos.png
+sleep 4
+for out in $(xrandr --query | awk '/ connected/ {print $1}') 0; do
+  for ws in 0 1 2 3; do
+    p="/backdrop/screen0/monitor${out}/workspace${ws}"
+    xfconf-query -c xfce4-desktop -p "$p/last-image" -n -t string -s "$IMG"
+    xfconf-query -c xfce4-desktop -p "$p/image-style" -n -t int -s 5
+  done
+done
