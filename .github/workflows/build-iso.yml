@@ -3,14 +3,17 @@ name: Gerar ISO do FruitOS
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 240
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Baixar o codigo
+        uses: actions/checkout@v4
 
       - name: Liberar espaco em disco
         run: |
@@ -18,10 +21,14 @@ jobs:
           sudo docker image prune --all --force
           df -h /
 
-      - name: Gerar a ISO (Debian 12 em container privilegiado)
+      - name: Gerar a ISO (Debian 12 em container)
         run: |
-          sudo docker run --rm --privileged -v "$PWD":/work -w /work debian:bookworm \
-            bash -c 'apt-get update && bash ./build.sh
+          sudo docker run --rm --privileged \
+            -v "$PWD":/work \
+            -w /work \
+            debian:bookworm \
+            bash -c "apt-get update && bash ./build.sh" \
+            2>&1 | tee build.log
 
       - name: Resumo da ISO
         run: |
@@ -49,23 +56,54 @@ jobs:
       - name: Teste de boot no QEMU (capturas de tela)
         continue-on-error: true
         run: |
+          sudo apt-get update
           sudo apt-get install -y qemu-system-x86 socat imagemagick
+
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm || true
-          KVM=""; [ -w /dev/kvm ] && KVM="-enable-kvm -cpu host"
+
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+
+          KVM=""
+          if [ -w /dev/kvm ]; then
+            KVM="-enable-kvm -cpu host"
+          fi
+
           mkdir -p shots
-          qemu-system-x86_64 $KVM -m 4G -smp 2 -cdrom fruitos-linux-amd64.iso -boot d \
-            -vga std -nic user -display none \
-            -monitor unix:/tmp/qemu-mon,server,nowait -daemonize
-          shot() { echo "screendump /tmp/s.ppm" | socat - UNIX-CONNECT:/tmp/qemu-mon >/dev/null; sleep 1; convert /tmp/s.ppm "shots/$1.png"; }
-          sleep 45;  shot 1-menu-de-boot
-          sleep 75;  shot 2-iniciando
-          sleep 120; shot 3-desktop
-          ./ci/qemu-type.sh "" ; echo "sendkey alt-f2" | socat - UNIX-CONNECT:/tmp/qemu-mon >/dev/null; sleep 3
-          ./ci/qemu-type.sh "firefox-esr https://www.youtube.com"
+
+          qemu-system-x86_64 $KVM -m 4G -smp 2 \
+            -cdrom fruitos-linux-amd64.iso \
+            -boot d -vga std -nic user -display none \
+            -monitor unix:/tmp/qemu-mon,server,nowait \
+            -daemonize
+
+          shot() {
+            echo "screendump /tmp/s.ppm" | socat - UNIX-CONNECT:/tmp/qemu-mon >/dev/null
+            sleep 1
+            convert /tmp/s.ppm "shots/$1.png"
+          }
+
+          sleep 45
+          shot 1-menu-de-boot
+
+          sleep 75
+          shot 2-iniciando
+
+          sleep 120
+          shot 3-desktop
+
+          bash ./ci/qemu-type.sh ""
+          echo "sendkey alt-f2" | socat - UNIX-CONNECT:/tmp/qemu-mon >/dev/null
+          sleep 3
+
+          bash ./ci/qemu-type.sh "firefox-esr https://www.youtube.com"
           echo "sendkey ret" | socat - UNIX-CONNECT:/tmp/qemu-mon >/dev/null
-          sleep 90;  shot 4-grove-youtube
-          sleep 60;  shot 5-grove-depois
+
+          sleep 90
+          shot 4-grove-youtube
+
+          sleep 60
+          shot 5-grove-depois
 
       - name: Guardar as capturas de tela
         if: always()
@@ -74,3 +112,4 @@ jobs:
           name: capturas-de-boot
           path: shots/
           if-no-files-found: ignore
+          
