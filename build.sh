@@ -1,28 +1,53 @@
 #!/bin/bash
-# Gera fruitos-linux-amd64.iso (Debian 12 + XFCE + Firefox). Precisa de internet e ~15 GB livres.
-#   sudo ./build.sh            -> num Debian/Ubuntu (ou WSL2 com systemd)
-#   ./build.sh --docker        -> usa Docker (container privilegiado), sem instalar nada no PC
+# Build the FruitOS Debian 12 live image. Requires root, network access and ~15 GB free.
 set -euo pipefail
 cd "$(dirname "$0")"
 
-if [ "${1:-}" = "--docker" ]; then
-  exec docker run --rm --privileged -v "$PWD":/work -w /work debian:bookworm \
-       bash -c 'apt-get update && apt-get install -y sudo && ./build.sh --no-ask'
+if [ "$(id -u)" -ne 0 ]; then
+  echo "Run as root: sudo bash ./build.sh" >&2
+  exit 1
 fi
 
-[ "$(id -u)" = 0 ] || { echo "Rode como root:  sudo ./build.sh"; exit 1; }
+# Install the live-build host tools explicitly. Do not rely on the caller's image
+# already containing a partial set of dependencies.
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y --no-install-recommends \
+  live-build debootstrap squashfs-tools xorriso mtools dosfstools \
+  grub-pc-bin grub-efi-amd64-bin isolinux syslinux-common \
+  cpio rsync file ca-certificates
 
-if ! command -v lb >/dev/null; then
-  apt-get update
-  apt-get install -y live-build debootstrap squashfs-tools xorriso mtools dosfstools \
-                     grub-pc-bin grub-efi-amd64-bin isolinux syslinux syslinux-common
-fi
+# Git checkouts may not preserve executable bits for live-build's auto scripts.
+# Without an executable auto/config, live-build silently uses its defaults
+# (Bullseye on the installed version) instead of FruitOS's Bookworm/amd64 config.
+for script in auto/config auto/build auto/clean; do
+  if [ -f "$script" ]; then
+    chmod +x "$script"
+  fi
+done
 
-lb clean --purge >/dev/null 2>&1 || true
+output="$PWD/fruitos-linux-amd64.iso"
+rm -f -- "$output"
+
+lb clean --purge
 lb config
 lb build
-iso="$(ls -1 *.iso 2>/dev/null | head -1)"
-[ -n "$iso" ] || { echo "ERRO: a ISO nao foi gerada. Veja build.log"; exit 1; }
-mv "$iso" fruitos-linux-amd64.iso
-echo "Pronta: $PWD/fruitos-linux-amd64.iso"
-echo "Teste:  qemu-system-x86_64 -enable-kvm -m 3G -cdrom fruitos-linux-amd64.iso -nic user -vga virtio"
+
+# live-build versions may use different output names. Select the actual ISO,
+# then validate it as an ISO image before publishing under FruitOS's stable name.
+iso="$(find "$PWD" -maxdepth 2 -type f -name '*.iso' -size +1M \
+  ! -path "$output" -print -quit)"
+if [ -z "$iso" ]; then
+  echo "ERROR: live-build completed without producing a non-empty ISO image." >&2
+  echo "Inspect build.log and the live-build output above for the original failure." >&2
+  exit 1
+fi
+
+if ! xorriso -indev "$iso" -toc >/dev/null 2>&1; then
+  echo "ERROR: live-build output '$iso' is not a readable ISO image." >&2
+  exit 1
+fi
+
+mv -- "$iso" "$output"
+printf 'FruitOS ISO ready: %s (%s bytes)\n' "$output" "$(stat -c '%s' "$output")"
+ls -lh -- "$output"
